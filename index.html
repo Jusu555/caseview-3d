@@ -2,10 +2,34 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CaseView 3D — Try any case on iPhone 18</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>CaseView 3D — Try any case on iPhone 18 in 3D</title>
+    <meta
+      name="description"
+      content="Pick an iPhone 18 model and colour, paste a phone-case link from Amazon, Shopee, Lazada, AliExpress, Temu and more, and see the case fitted on a 3D phone you can rotate."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0d10" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="CaseView 3D — Try any case on iPhone 18 in 3D" />
+    <meta property="og:description" content="Paste a case link from any store and preview it on a rotatable 3D iPhone 18." />
+    <meta property="og:image" content="/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Apply the theme before first paint to avoid a flash.
+      (function () {
+        try {
+          var t = localStorage.getItem('caseview:theme');
+          if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
+    <noscript>CaseView 3D needs JavaScript to render the 3D studio.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

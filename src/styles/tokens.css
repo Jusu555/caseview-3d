@@ -1,0 +1,95 @@
+/* ==========================================================================
+   Design tokens — CaseView 3D
+   One accent (indigo "studio light"), refined cool neutrals, light + dark.
+   ========================================================================== */
+
+:root {
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-display: 'Inter Display', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --nav-h: 60px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur: 180ms;
+
+  /* ---- light (default) ---- */
+  --bg: #f4f5f7;
+  --bg-elev: #fbfbfc;
+  --surface: #ffffff;
+  --surface-2: #f1f2f5;
+  --surface-3: #e5e7ec;
+  --glass: rgba(255, 255, 255, 0.74);
+  --glass-strong: rgba(255, 255, 255, 0.9);
+  --border: rgba(16, 20, 32, 0.08);
+  --border-strong: rgba(16, 20, 32, 0.15);
+
+  --text: #0f1218;
+  --text-2: #464d5b;
+  --text-3: #636a78;
+
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-text: #4338ca;
+  --accent-soft: rgba(79, 70, 229, 0.09);
+  --accent-ring: rgba(79, 70, 229, 0.28);
+  --on-accent: #ffffff;
+
+  --ok: #0f7a55;
+  --ok-soft: rgba(16, 150, 100, 0.1);
+  --warn: #9a5800;
+  --warn-soft: rgba(230, 150, 20, 0.14);
+  --danger: #b4302a;
+  --danger-soft: rgba(210, 60, 50, 0.09);
+
+  --shadow-xs: 0 1px 2px rgba(16, 20, 32, 0.06);
+  --shadow-sm: 0 1px 2px rgba(16, 20, 32, 0.05), 0 4px 14px -6px rgba(16, 20, 32, 0.1);
+  --shadow-md: 0 2px 6px rgba(16, 20, 32, 0.05), 0 16px 40px -18px rgba(16, 20, 32, 0.22);
+  --shadow-lg: 0 30px 80px -30px rgba(16, 20, 32, 0.35);
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0b0c0f;
+  --bg-elev: #111317;
+  --surface: #15171c;
+  --surface-2: #1b1e24;
+  --surface-3: #262a32;
+  --glass: rgba(22, 24, 30, 0.7);
+  --glass-strong: rgba(26, 28, 35, 0.92);
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  --text: #f2f3f6;
+  --text-2: #b0b6c2;
+  --text-3: #8d939f;
+
+  --accent: #8b8dff;
+  --accent-hover: #a3a5ff;
+  --accent-text: #a8aaff;
+  --accent-soft: rgba(139, 141, 255, 0.13);
+  --accent-ring: rgba(139, 141, 255, 0.38);
+  --on-accent: #0b0c1d;
+
+  --ok: #4fd1a1;
+  --ok-soft: rgba(79, 209, 161, 0.12);
+  --warn: #f2b45a;
+  --warn-soft: rgba(242, 180, 90, 0.13);
+  --danger: #ff8a80;
+  --danger-soft: rgba(255, 120, 110, 0.11);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.3), 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+
+  color-scheme: dark;
+}
