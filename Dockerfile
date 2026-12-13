@@ -10,10 +10,11 @@ FROM node:22-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production PORT=8787
 COPY package*.json ./
-RUN npm ci --omit=dev && npm install --no-save tsx
+RUN npm ci --omit=dev && npm install --no-save tsx@4
 COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY src/shared ./src/shared
 COPY src/data ./src/data
+COPY src/api/marketplace.ts ./src/api/marketplace.ts
 EXPOSE 8787
 CMD ["npx", "tsx", "server/index.ts"]
