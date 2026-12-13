@@ -48,7 +48,7 @@ npm run dev          # website on http://localhost:5173 and scanning API on :878
 
 **Full site with link scanning (recommended).** Deploy on any host that runs Docker or Node 22:
 
-- **Render:** New → Blueprint → select this repository. `render.yaml` sets everything up.
+- **Render (free):** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Jusu555/caseview-3d) — or New → Blueprint → select this repository. `render.yaml` sets everything up. On the free plan the server sleeps when idle, so the first scan after a while can take about a minute.
 - **Docker:** `docker build -t caseview-3d . && docker run -p 8787:8787 caseview-3d`
 
 **GitHub Pages (static).** Every push to `main` builds and publishes the site through `.github/workflows/pages.yml` (enable it once under Settings → Pages → Source: GitHub Actions). To enable link scanning on Pages, deploy the server somewhere (e.g. Render) and add a repository variable `API_BASE` with its URL.
