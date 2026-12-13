@@ -1,59 +1,105 @@
-import { useEffect, useState } from 'react';
-import { useStudio } from '../state/store';
-import { Logo } from './Logo';
-import { IconArrowRight, IconGithub, IconMoon, IconSun } from './Icons';
-import { focusCaseInput } from './actions';
+import { useEffect, useRef, useState } from 'react';
+import { Wordmark } from './Mark';
+import { IconClose, IconMenu } from './Icons';
+import { focusPrimaryAction } from './scroll';
 
-const LINKS = [
-  { href: '#cases', label: 'Cases' },
+export const NAV_LINKS: { href: string; label: string }[] = [
+  { href: '#try-on', label: 'Try on' },
   { href: '#lineup', label: 'Lineup' },
+  { href: '#styles', label: 'Case styles' },
   { href: '#how', label: 'How it works' },
   { href: '#stores', label: 'Stores' },
   { href: '#faq', label: 'FAQ' },
 ];
 
 export function Nav() {
-  const theme = useStudio((s) => s.theme);
-  const toggleTheme = useStudio((s) => s.toggleTheme);
-  const [scrolled, setScrolled] = useState(false);
+  const [solid, setSolid] = useState(false);
+  const [open, setOpen] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
+  // Transparent over the hero, solid once the page content scrolls underneath.
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 12);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const hero = document.getElementById('try-on');
+      const limit = hero ? hero.offsetHeight - 72 : 400;
+      setSolid(window.scrollY > limit);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, []);
 
+  // Menu sheet: Escape closes, focus moves into the sheet.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    sheetRef.current?.querySelector<HTMLElement>('a')?.focus();
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const tryIt = () => {
+    setOpen(false);
+    focusPrimaryAction();
+  };
+
   return (
-    <header className="nav" data-scrolled={scrolled}>
+    <header className="nav" data-solid={solid || open} data-open={open}>
       <div className="nav-inner">
-        <a href="#try-on" className="nav-brand" aria-label="CaseView 3D — home">
-          <Logo />
+        <a href="#try-on" className="nav-brand" aria-label="CaseView 3D, back to top" onClick={() => setOpen(false)}>
+          <Wordmark />
         </a>
-        <nav aria-label="Primary" className="nav-links">
-          {LINKS.map((l) => (
+        <nav className="nav-links" aria-label="Primary">
+          {NAV_LINKS.map((l) => (
             <a key={l.href} href={l.href}>
               {l.label}
             </a>
           ))}
         </nav>
         <div className="nav-actions">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
-          >
-            {theme === 'dark' ? <IconSun /> : <IconMoon />}
+          <button type="button" className="btn btn-accent btn-sm" onClick={tryIt}>
+            Try it on
           </button>
-          <a className="icon-btn nav-gh" href="https://github.com/" target="_blank" rel="noopener noreferrer" aria-label="GitHub (opens in new tab)" title="GitHub">
-            <IconGithub />
-          </a>
-          <button type="button" className="btn btn-primary btn-sm nav-cta" onClick={focusCaseInput}>
-            Try it on <IconArrowRight size={14} />
+          <button
+            ref={toggleRef}
+            type="button"
+            className="nav-toggle"
+            aria-expanded={open}
+            aria-controls="nav-sheet"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? <IconClose size={22} /> : <IconMenu size={22} />}
           </button>
         </div>
+      </div>
+      <div id="nav-sheet" ref={sheetRef} className="nav-sheet" hidden={!open}>
+        <nav aria-label="Menu">
+          {NAV_LINKS.map((l) => (
+            <a key={l.href} href={l.href} onClick={() => setOpen(false)}>
+              {l.label}
+            </a>
+          ))}
+        </nav>
+        <button type="button" className="btn btn-accent btn-lg nav-sheet-cta" onClick={tryIt}>
+          Try it on
+        </button>
       </div>
     </header>
   );

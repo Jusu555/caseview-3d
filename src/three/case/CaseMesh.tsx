@@ -60,14 +60,16 @@ export default function CaseMesh({
 
   const surfaceTex = useCaseTexture(caseSpec.textures.surface, true);
   const artTex = useCaseTexture(caseSpec.textures.back, false);
-  const matKey = JSON.stringify([style, caseSpec.material]);
+  const matKey = JSON.stringify([style, caseSpec.material, !!caseSpec.textures.back]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const mats = useMemo(() => createCaseMaterials(caseSpec, surfaceTex), [matKey, surfaceTex]);
   useEffect(() => () => mats.dispose(), [mats]);
+  const invalidate = useThree((st) => st.invalidate);
   useEffect(() => {
     mats.decal.map = artTex;
     mats.decal.needsUpdate = true;
-  }, [mats, artTex]);
+    invalidate();
+  }, [mats, artTex, invalidate]);
 
   const root = useRef<THREE.Group>(null);
   const backGroup = useRef<THREE.Group>(null);
@@ -137,10 +139,10 @@ function Piece({ piece, mats, art }: { piece: CasePieceGeometry; mats: CaseMater
       {piece.lanyards && <mesh geometry={piece.lanyards} material={mats.trim} castShadow={opaque} renderOrder={1} />}
       {piece.lensRings && <mesh geometry={piece.lensRings} material={mats.metal} castShadow />}
       {piece.stitching && <mesh geometry={piece.stitching} material={mats.thread} />}
-      {ms && piece.magsafeRing && mats.isClear && (
+      {ms && piece.magsafeRing && mats.seeThroughBack && (
         <mesh geometry={piece.magsafeRing} material={mats.magsafe} position={[ms.x, ms.y, ms.zRing]} />
       )}
-      {ms && piece.magsafeEmboss && !mats.isClear && (
+      {ms && piece.magsafeEmboss && !mats.seeThroughBack && (
         <mesh geometry={piece.magsafeEmboss} material={mats.emboss} position={[ms.x, ms.y, ms.zSurface - 0.012]} />
       )}
       {ms && piece.kickstand && <mesh geometry={piece.kickstand} material={mats.metal} position={[ms.x, ms.y, piece.zbo]} castShadow />}

@@ -33,6 +33,8 @@ export interface CaseMaterials {
   /** Printed artwork layer on the back (map set by CaseMesh). */
   decal: THREE.MeshPhysicalMaterial;
   isClear: boolean;
+  /** Back plate is see-through (clear case, or printed artwork whose alpha shows the phone). */
+  seeThroughBack: boolean;
   all: THREE.Material[];
   dispose(): void;
 }
@@ -119,9 +121,14 @@ export function createCaseMaterials(spec: CaseSpec, surface?: THREE.Texture | nu
       envMapIntensity: 1.25,
     });
 
+  // Printed artwork: the artwork decal carries the colour and its alpha means
+  // "see-through", so the back plate under it must be clear (shows the phone).
+  const hasArt = !!spec.textures.back;
+
   // ---- back
   let back: THREE.MeshPhysicalMaterial;
   if (isClear) back = makeClear(base, style === 'frosted');
+  else if (hasArt) back = makeClear(new THREE.Color('#f6f8fa'), false);
   else if (style === 'metallic' && m.metalness > 0.5) back = makeChrome(base);
   else back = makeSolid(base);
 
@@ -137,14 +144,20 @@ export function createCaseMaterials(spec: CaseSpec, surface?: THREE.Texture | nu
       rim.roughnessMap = null;
       rim.roughness = 0.55;
     }
-  } else rim = back;
+  } else if (hasArt && !isClear) rim = makeSolid(base);
+  else rim = back;
 
-  if (surface) {
+  // CaseTextures.surface is a tileable grey-scale DETAIL texture (leather grain,
+  // fabric weave...). It never replaces the case colour: CaseMaterial.baseColor
+  // stays the albedo and the texture only modulates micro-roughness. Leather
+  // already gets a procedural grain normal map, so the surface is skipped there.
+  if (surface && !isClear && style !== 'leather' && !back.roughnessMap) {
     surface.wrapS = surface.wrapT = THREE.RepeatWrapping;
-    surface.repeat.set(1 / 24, 1 / 24);
-    surface.colorSpace = THREE.SRGBColorSpace;
-    back.map = surface;
-    back.color.set('#ffffff');
+    surface.repeat.set(1 / 10, 1 / 10);
+    surface.colorSpace = THREE.NoColorSpace;
+    surface.needsUpdate = true;
+    back.roughnessMap = surface;
+    back.roughness = Math.min(1, back.roughness * 1.1);
   }
 
   const trim = rim;
@@ -156,11 +169,18 @@ export function createCaseMaterials(spec: CaseSpec, surface?: THREE.Texture | nu
     envMapIntensity: 1.2,
     side: THREE.DoubleSide,
   });
+  // MagSafe magnet ring seen through clear backs: frosted white plastic over the magnets
+  // (dark-tinted cases get a grey ring). A touch of emissive keeps it legible on any phone colour.
+  const darkRing = luminance(base) < 0.3 && style !== 'clear';
   const magsafe = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(luminance(base) < 0.3 && style !== 'clear' ? '#5b5d62' : '#e9eaec'),
-    metalness: 0.2,
-    roughness: 0.38,
-    envMapIntensity: 0.9,
+    color: new THREE.Color(darkRing ? '#6a6c72' : '#f7f8fa'),
+    metalness: 0,
+    roughness: 0.5,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.3,
+    emissive: new THREE.Color(darkRing ? '#1a1b1e' : '#ffffff'),
+    emissiveIntensity: darkRing ? 0.3 : 0.07,
+    envMapIntensity: 1,
   });
   const emboss = makeSolid(base.clone().multiplyScalar(luminance(base) > 0.5 ? 0.93 : 1.15));
   emboss.normalMap = null;
@@ -200,6 +220,7 @@ export function createCaseMaterials(spec: CaseSpec, surface?: THREE.Texture | nu
     thread,
     decal,
     isClear,
+    seeThroughBack: isClear || hasArt,
     all,
     dispose() {
       all.forEach((x) => x.dispose());

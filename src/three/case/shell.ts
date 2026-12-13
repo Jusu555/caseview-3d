@@ -158,8 +158,10 @@ export function buildPiece(o: PieceOptions): PieceResult {
 
   const dMaxAt = (c: Ctx) => {
     if (!o.hinge) return Infinity;
+    // hf = 1 along the hinge (-X) side: walls are trimmed down to dMin there so the
+    // halves can rotate; everywhere else the full wall (up to dMax) is kept.
     const hf = 1 - smoothstep(-o.W / 2 + 0.5, -o.W / 2 + 3.2, c.x0);
-    return o.hinge.dMin + (o.hinge.dMax - o.hinge.dMin) * hf;
+    return o.hinge.dMax + (o.hinge.dMin - o.hinge.dMax) * hf;
   };
 
   /** World position of a profile sample. */

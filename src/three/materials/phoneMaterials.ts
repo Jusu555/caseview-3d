@@ -78,11 +78,11 @@ function makeStatic() {
     metalness: 0,
     ior: 1.77,
     specularIntensity: 1,
-    iridescence: 0.75,
+    iridescence: 0,
     iridescenceIOR: 1.35,
     iridescenceThicknessMinimum: 180,
     iridescenceThicknessMaximum: 520,
-    envMapIntensity: 0.75,
+    envMapIntensity: 0.08,
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
@@ -101,13 +101,13 @@ function makeStatic() {
     map: lensCoatingTexture(),
     roughness: 0.04,
     metalness: 0,
-    clearcoat: 1,
+    clearcoat: 0.35,
     clearcoatRoughness: 0,
-    iridescence: 1,
+    iridescence: 0,
     iridescenceIOR: 1.8,
     iridescenceThicknessMinimum: 260,
     iridescenceThicknessMaximum: 640,
-    envMapIntensity: 0.7,
+    envMapIntensity: 0.05,
   });
   const lensElementSquare = lensElement.clone();
   lensElementSquare.map = lensCoatingRadialTexture();
@@ -174,32 +174,34 @@ export interface FinishParams {
 export function finishParams(finish: PhoneColor['finish']): FinishParams {
   switch (finish) {
     case 'anodized-aluminum':
+      // Bead-blasted anodised aluminium: metallic, satin.
       return {
         frameRoughness: 0.3,
         frameMetalness: 1,
-        frameClearcoat: 0.35,
-        backRoughness: 0.4,
-        backMetalness: 0.55,
-        backClearcoat: 0.25,
-        backClearcoatRoughness: 0.35,
+        frameClearcoat: 0,
+        backRoughness: 0.36,
+        backMetalness: 0.82,
+        backClearcoat: 0.18,
+        backClearcoatRoughness: 0.3,
         backSheen: 0,
       };
     case 'titanium':
+      // Frosted glass back + brushed titanium frame.
       return {
-        frameRoughness: 0.2,
+        frameRoughness: 0.24,
         frameMetalness: 1,
-        frameClearcoat: 0.2,
-        backRoughness: 0.4,
+        frameClearcoat: 0,
+        backRoughness: 0.38,
         backMetalness: 0,
-        backClearcoat: 0.6,
-        backClearcoatRoughness: 0.32,
-        backSheen: 0.35,
+        backClearcoat: 0.85,
+        backClearcoatRoughness: 0.11,
+        backSheen: 0.25,
       };
     case 'glass-gloss':
       return {
         frameRoughness: 0.18,
         frameMetalness: 1,
-        frameClearcoat: 0.5,
+        frameClearcoat: 0.3,
         backRoughness: 0.06,
         backMetalness: 0,
         backClearcoat: 1,
@@ -208,15 +210,16 @@ export function finishParams(finish: PhoneColor['finish']): FinishParams {
       };
     case 'glass-matte':
     default:
+      // Colour-infused frosted glass: soft diffuse body under a glossy top layer.
       return {
-        frameRoughness: 0.24,
+        frameRoughness: 0.26,
         frameMetalness: 1,
-        frameClearcoat: 0.45,
-        backRoughness: 0.45,
+        frameClearcoat: 0,
+        backRoughness: 0.42,
         backMetalness: 0,
-        backClearcoat: 0.55,
-        backClearcoatRoughness: 0.38,
-        backSheen: 0.35,
+        backClearcoat: 0.8,
+        backClearcoatRoughness: 0.13,
+        backSheen: 0.3,
       };
   }
 }
@@ -240,7 +243,7 @@ export function colorTargets(c: PhoneColor) {
   const frame = new THREE.Color(c.frameHex ?? c.hex);
   const back = new THREE.Color(c.hex);
   // Unibody aluminium backs: glass inlay is a touch lighter / less saturated.
-  const inlay = back.clone().multiplyScalar(c.finish === 'anodized-aluminum' ? 0.94 : 1);
+  const inlay = back.clone().multiplyScalar(c.finish === 'anodized-aluminum' ? 0.8 : 1);
   return { frame, back, inlay };
 }
 
@@ -254,10 +257,10 @@ export function createPhoneMaterials(spec: PhoneSpec, color: PhoneColor, frameMa
     metalness: 1,
     roughness: frameMaps ? 1 : f.frameRoughness,
     clearcoat: f.frameClearcoat,
-    clearcoatRoughness: 0.18,
-    anisotropy: 0.55,
-    anisotropyRotation: 0,
-    envMapIntensity: 1.15,
+    clearcoatRoughness: 0.12,
+    anisotropy: 0.45,
+    anisotropyRotation: Math.PI / 2,
+    envMapIntensity: 1.0,
   });
   if (frameMaps) {
     frame.map = frameMaps.map;
@@ -286,24 +289,28 @@ export function createPhoneMaterials(spec: PhoneSpec, color: PhoneColor, frameMa
     sheenColor: new THREE.Color('#ffffff'),
     ior: 1.5,
     specularIntensity: 1,
+    envMapIntensity: isAlu ? 1.3 : 1.15,
     normalMap: grain,
-    normalScale: new THREE.Vector2(isAlu ? 0.06 : 0.035, isAlu ? 0.06 : 0.035),
+    normalScale: new THREE.Vector2(isAlu ? 0.05 : 0.03, isAlu ? 0.05 : 0.03),
   });
   const backGlass = new THREE.MeshPhysicalMaterial({
     name: 'back-glass',
     color: t.inlay,
     metalness: 0,
-    roughness: isAlu ? 0.46 : 0.07,
-    clearcoat: isAlu ? 0.25 : 1,
-    clearcoatRoughness: isAlu ? 0.4 : 0.03,
+    roughness: isAlu ? 0.3 : 0.07,
+    clearcoat: 1,
+    clearcoatRoughness: isAlu ? 0.06 : 0.03,
     ior: 1.5,
-    specularIntensity: isAlu ? 0.55 : 1,
+    specularIntensity: 1,
+    envMapIntensity: 1.2,
     sheen: 0,
     sheenColor: new THREE.Color('#ffffff'),
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -2,
   });
+  if (isAlu && spec.camera.kind === 'plateau-full' && !spec.foldable) {
+    // Glass charging window below the plateau, shaded analytically inside the
+    // back material (no overlay mesh -> no z-fighting / aliased outline).
+    applyBackInlay(back, inlayRect(spec), backGlass.color);
+  }
   const plateauMetal = new THREE.MeshPhysicalMaterial({
     name: 'plateau',
     color: t.frame,
@@ -316,6 +323,7 @@ export function createPhoneMaterials(spec: PhoneSpec, color: PhoneColor, frameMa
     envMapIntensity: 1.15,
   });
   const module = spec.camera.kind === 'plateau-full' ? (isAlu ? back : plateauMetal) : backGlass;
+  plateauMetal.anisotropy = 0;
   const cameraControl = new THREE.MeshPhysicalMaterial({
     name: 'camera-control',
     color: '#0d0e10',
@@ -363,4 +371,150 @@ export function tickMaterials(m: PhoneMaterials, color: PhoneColor, k: number) {
   step(m.backGlass.color, t.inlay);
   step(m.plateauMetal.color, t.frame);
   return moving;
+}
+
+// ---------------------------------------------------------------------------
+// Unibody back: glass inlay (charging window)
+// ---------------------------------------------------------------------------
+
+export interface InlayRect {
+  cx: number;
+  cy: number;
+  halfW: number;
+  halfH: number;
+  radius: number;
+  /** Back plane z (fragments at or below this z + epsilon are on the back face). */
+  z0: number;
+}
+
+/** Rounded rectangle of the glass window on unibody backs (world mm). */
+export function inlayRect(spec: PhoneSpec): InlayRect {
+  const e = Math.min(spec.edgeRadiusMm, spec.depthMm * 0.42);
+  const margin = e + 2.4;
+  const top = spec.heightMm / 2 - (spec.camera.y + spec.camera.height) - 3.2;
+  const bottom = -spec.heightMm / 2 + margin;
+  const w = spec.widthMm - 2 * margin;
+  return {
+    cx: 0,
+    cy: (top + bottom) / 2,
+    halfW: w / 2,
+    halfH: (top - bottom) / 2,
+    radius: Math.max(2, spec.cornerRadiusMm - margin),
+    z0: -spec.depthMm / 2,
+  };
+}
+
+/**
+ * Patch a MeshPhysicalMaterial so a rounded-rect region of the back face
+ * renders as frosted glass under a glossy clearcoat, separated from the metal
+ * by a thin, analytically anti-aliased gasket line.
+ */
+function applyBackInlay(mat: THREE.MeshPhysicalMaterial, r: InlayRect, glassColor: THREE.Color) {
+  const uniforms = {
+    uInlayCenter: { value: new THREE.Vector2(r.cx, r.cy) },
+    uInlayHalf: { value: new THREE.Vector2(r.halfW, r.halfH) },
+    uInlayRadius: { value: r.radius },
+    uInlayZ: { value: r.z0 + 0.02 },
+    uInlayColor: { value: glassColor },
+    uInlayRough: { value: 0.3 },
+    uInlayCC: { value: 1.0 },
+    uInlayCCR: { value: 0.05 },
+    uSeam: { value: 0.16 },
+    uChamfer: { value: 0.7 },
+  };
+  mat.userData.inlay = uniforms;
+  mat.customProgramCacheKey = () => 'phone-back-inlay';
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vObjPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObjPos = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vObjPos;
+uniform vec2 uInlayCenter;
+uniform vec2 uInlayHalf;
+uniform float uInlayRadius;
+uniform float uInlayZ;
+uniform vec3 uInlayColor;
+uniform float uInlayRough;
+uniform float uInlayCC;
+uniform float uInlayCCR;
+uniform float uSeam;
+uniform float uChamfer;
+float inlaySdf(vec2 p) {
+  vec2 q = abs(p) - uInlayHalf + uInlayRadius;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uInlayRadius;
+}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+float inlayOnBack = step(vObjPos.z, uInlayZ);
+vec2 inlayQ = abs(vObjPos.xy - uInlayCenter) - uInlayHalf + uInlayRadius;
+float inlaySd = length(max(inlayQ, 0.0)) + min(max(inlayQ.x, inlayQ.y), 0.0) - uInlayRadius;
+float inlayAA = max(fwidth(inlaySd), 1e-4);
+float inlay = inlayOnBack * (1.0 - smoothstep(-inlayAA, inlayAA, inlaySd));
+// thin gasket just outside the glass, coverage-weighted so it never aliases
+float inlayHalfSeam = uSeam * 0.5;
+float inlaySeam = inlayOnBack * (1.0 - smoothstep(max(inlayHalfSeam - inlayAA, 0.0), inlayHalfSeam + inlayAA, abs(inlaySd - inlayHalfSeam)));
+inlaySeam *= clamp(uSeam / inlayAA, 0.0, 1.0);
+diffuseColor.rgb = mix(diffuseColor.rgb, uInlayColor, inlay);
+diffuseColor.rgb *= 1.0 - 0.55 * inlaySeam;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+roughnessFactor = mix(roughnessFactor, uInlayRough, inlay);
+roughnessFactor = mix(roughnessFactor, 0.6, inlaySeam);`,
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        `#include <metalnessmap_fragment>
+metalnessFactor = mix(metalnessFactor, 0.0, max(inlay, inlaySeam));`,
+      )
+      .replace(
+        '#include <clearcoat_normal_fragment_maps>',
+        `#include <clearcoat_normal_fragment_maps>
+// Polished chamfer rolling off the glass edge: tilt the normal outwards in a
+// thin band inside the window so the edge catches the studio lights.
+{
+  float chamferT = inlayOnBack * clamp((inlaySd + uChamfer) / uChamfer, 0.0, 1.0) * step(inlaySd, 0.0);
+  if (chamferT > 0.0) {
+    vec2 eps = vec2(0.02, 0.0);
+    vec2 gq = vObjPos.xy - uInlayCenter;
+    vec2 g = vec2(inlaySdf(gq + eps.xy) - inlaySdf(gq - eps.xy), inlaySdf(gq + eps.yx) - inlaySdf(gq - eps.yx));
+    g = normalize(g + 1e-6);
+    // object-space XY -> view space via screen-space derivatives
+    vec3 dPx = dFdx(-vViewPosition);
+    vec3 dPy = dFdy(-vViewPosition);
+    vec2 dOx = dFdx(vObjPos.xy);
+    vec2 dOy = dFdy(vObjPos.xy);
+    float det = dOx.x * dOy.y - dOx.y * dOy.x;
+    if (abs(det) > 1e-12) {
+      vec3 vX = (dPx * dOy.y - dPy * dOx.y) / det;
+      vec3 vY = (dPy * dOx.x - dPx * dOy.x) / det;
+      vec3 gv = normalize(vX * g.x + vY * g.y);
+      // fade out when the chamfer is under ~3 px wide (prevents dashed, aliased highlights)
+      float chamferPx = uChamfer / inlayAA;
+      float a = chamferT * chamferT * 0.65 * clamp((chamferPx - 1.5) / 2.0, 0.0, 1.0);
+      normal = normalize(normal * cos(a) + gv * sin(a));
+      #ifdef USE_CLEARCOAT
+      clearcoatNormal = normalize(clearcoatNormal * cos(a) + gv * sin(a));
+      #endif
+    }
+  }
+}`,
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
+#ifdef USE_CLEARCOAT
+material.clearcoat = mix(material.clearcoat, uInlayCC, inlay) * (1.0 - inlaySeam);
+material.clearcoatRoughness = mix(material.clearcoatRoughness, uInlayCCR, inlay);
+#endif`,
+      );
+  };
 }

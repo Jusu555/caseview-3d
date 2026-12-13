@@ -201,7 +201,7 @@ export function buildKickstand(): THREE.BufferGeometry {
   ring.translate(0, 0, -0.28 + 0.05);
   const block = new THREE.BoxGeometry(9, 3.4, 1.1, 1, 1, 1);
   block.translate(0, -25.6 + 1.0, -0.5);
-  const m = mergeGeometries([ring.toNonIndexed(), block.toNonIndexed()])!;
+  const m = mergeGeometries([nonIndexed(ring), nonIndexed(block)])!;
   ring.dispose();
   block.dispose();
   return creased(m);
@@ -291,20 +291,20 @@ export function buildSlider(spec: PhoneSpec, hole: HolePoly, prof: ProfilePaths)
   plate.scale(1, 1, -1);
   flipWinding(plate);
   plate.translate(0, 0, prof.zbo - 0.25 + 0.1);
-  const parts: THREE.BufferGeometry[] = [plate.toNonIndexed()];
+  const parts: THREE.BufferGeometry[] = [nonIndexed(plate)];
   // grip ridges
   for (let i = 0; i < 4; i++) {
     const g = new THREE.CapsuleGeometry(0.22, w * 0.42, 4, 8);
     g.rotateZ(Math.PI / 2);
     g.translate(cx, y0 + 2.2 + i * 1.1, prof.zbo - 1.15);
-    parts.push(g.toNonIndexed());
+    parts.push(nonIndexed(g));
     g.dispose();
   }
   // rails
   for (const sx of [-1, 1]) {
     const g = new THREE.BoxGeometry(0.8, h + (hole.maxY - hole.minY) * 0.5, 0.7);
     g.translate(cx + sx * (w / 2 + 0.7), top - h / 2 + (hole.maxY - hole.minY) * 0.12, prof.zbo - 0.3);
-    parts.push(g.toNonIndexed());
+    parts.push(nonIndexed(g));
     g.dispose();
   }
   plate.dispose();
@@ -335,7 +335,7 @@ export function buildStitching(outline: CaseOutline, prof: ProfilePaths, hole: H
     g.scale(1, 1, 0.55);
     g.rotateZ(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2);
     g.translate(mx, my, prof.zbo - 0.03);
-    geos.push(g.toNonIndexed());
+    geos.push(nonIndexed(g));
     g.dispose();
   }
   if (!geos.length) return new THREE.BufferGeometry();
@@ -351,4 +351,9 @@ export function triCount(g: THREE.BufferGeometry | null | undefined) {
   if (idx) return idx.count / 3;
   const p = g.getAttribute('position');
   return p ? p.count / 3 : 0;
+}
+
+/** toNonIndexed() that returns a copy for already non-indexed geometry (no console warning). */
+function nonIndexed(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  return g.index ? g.toNonIndexed() : g.clone();
 }

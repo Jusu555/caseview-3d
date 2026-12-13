@@ -35,7 +35,6 @@ export default function PhoneModel({ spec, color, fold = 0, screenOn = true }: P
         <Buttons geo={geo} mats={mats} />
         <Bottom geo={geo} mats={mats} />
         <Display geo={geo} screen={screen} />
-        {geo.layout.backGlassAngle == null && <BackInlay spec={spec} geo={geo} mats={mats} />}
       </group>
     );
   }
@@ -171,55 +170,6 @@ function Display({ geo, screen }: { geo: PhoneGeometry; screen: THREE.Material }
       {d.earpiece && <mesh geometry={d.earpiece} material={S.earpiece} />}
     </group>
   );
-}
-
-function BackInlay({ spec, geo, mats }: { spec: PhoneSpec; geo: PhoneGeometry; mats: PhoneMaterials }) {
-  // Unibody backs: glass inlay below the camera plateau (MagSafe / charging window).
-  const g = useMemo(() => inlayGeometry(spec, geo), [spec, geo]);
-  const S = staticMaterials();
-  return (
-    <group>
-      <mesh geometry={g.gap} material={S.seam} />
-      <mesh geometry={g.glass} material={mats.backGlass} />
-    </group>
-  );
-}
-
-const inlayCache = new Map<string, { glass: THREE.BufferGeometry; gap: THREE.BufferGeometry }>();
-function inlayGeometry(spec: PhoneSpec, geo: PhoneGeometry) {
-  const hit = inlayCache.get(spec.id);
-  if (hit) return hit;
-  const e = geo.layout.e;
-  const margin = e + 2.4;
-  const top = spec.heightMm / 2 - (spec.camera.y + spec.camera.height) - 3.2;
-  const bottom = -spec.heightMm / 2 + margin;
-  const w = spec.widthMm - 2 * margin;
-  const h = top - bottom;
-  const cy = (top + bottom) / 2;
-  const r = Math.max(2, spec.cornerRadiusMm - margin);
-  const mk = (grow: number, z: number) => {
-    const s = new THREE.Shape();
-    const ww = w / 2 + grow;
-    const hh = h / 2 + grow;
-    const rr = r + grow;
-    s.moveTo(-ww + rr, cy - hh);
-    s.lineTo(ww - rr, cy - hh);
-    s.absarc(ww - rr, cy - hh + rr, rr, -Math.PI / 2, 0, false);
-    s.lineTo(ww, cy + hh - rr);
-    s.absarc(ww - rr, cy + hh - rr, rr, 0, Math.PI / 2, false);
-    s.lineTo(-ww + rr, cy + hh);
-    s.absarc(-ww + rr, cy + hh - rr, rr, Math.PI / 2, Math.PI, false);
-    s.lineTo(-ww, cy - hh + rr);
-    s.absarc(-ww + rr, cy - hh + rr, rr, Math.PI, Math.PI * 1.5, false);
-    const g = new THREE.ShapeGeometry(s, 24);
-    g.rotateY(Math.PI); // face -Z
-    g.translate(0, 0, z);
-    return g;
-  };
-  const z0 = geo.slabs.main.z0;
-  const out = { gap: mk(0.16, z0 - 0.025), glass: mk(0, z0 - 0.05) };
-  inlayCache.set(spec.id, out);
-  return out;
 }
 
 function CameraModule({ spec, geo, mats }: { spec: PhoneSpec; geo: PhoneGeometry; mats: PhoneMaterials }) {

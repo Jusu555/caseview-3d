@@ -33,43 +33,63 @@ export interface PhoneViewerProps {
   fold?: number;
   /** Show the lock screen wallpaper on the display. */
   screenOn?: boolean;
-  /** Studio background tone. */
-  background?: 'light' | 'dark';
+  /** Studio background tone. 'transparent' = no backdrop (page colour shows through), lighting tuned for a dark page. */
+  background?: 'light' | 'dark' | 'transparent';
   className?: string;
   /** Called with a PNG data URL when `captureNonce` changes (for "Save image"). */
   captureNonce?: number;
   onCapture?: (dataUrl: string) => void;
-  /** Optional: called once the first frames (environment + model) have rendered. */
+  /** Optional: called once the first frames (environment + model) have rendered (e.g. to fade the canvas in). */
   onReady?: () => void;
+  /** Optional: allow orbit / zoom with pointer + wheel (default true). false = pointer events pass through to the page. */
+  interactive?: boolean;
   /** Optional: contact shadow under the phone (default true). */
   shadows?: boolean;
   /** Optional: animate fold/explode changes smoothly (default true). Set false for exact stills. */
   smooth?: boolean;
 }
 
+/** Tone-mapping exposure per background. */
+const EXPOSURE: Record<NonNullable<PhoneViewerProps['background']>, number> = {
+  light: 0.95,
+  dark: 1.0,
+  transparent: 0.98,
+};
+
 export default function PhoneViewer(props: PhoneViewerProps) {
-  const { className, background = 'light' } = props;
+  const { className, background = 'light', interactive = true } = props;
   return (
-    <div className={className} style={{ width: '100%', height: '100%', position: 'relative', touchAction: 'none' }}>
+    <div
+      className={className}
+      style={{
+        width: '100%',
+        height: '100%',
+        position: 'relative',
+        touchAction: interactive ? 'none' : 'auto',
+        pointerEvents: interactive ? undefined : 'none',
+      }}
+    >
       <Canvas
         dpr={[1, 2]}
+        frameloop="demand"
         gl={{
           antialias: true,
-          preserveDrawingBuffer: true,
           alpha: true,
+          premultipliedAlpha: true,
           powerPreference: 'high-performance',
-          toneMapping: THREE.AgXToneMapping,
+          toneMapping: THREE.NeutralToneMapping,
           outputColorSpace: THREE.SRGBColorSpace,
         }}
         onCreated={({ gl }) => {
-          gl.toneMapping = THREE.AgXToneMapping;
-          gl.toneMappingExposure = background === 'dark' ? 1.05 : 1.08;
+          gl.toneMapping = THREE.NeutralToneMapping;
+          gl.toneMappingExposure = EXPOSURE[background];
+          gl.setClearColor(0x000000, 0);
         }}
         camera={{ fov: 30, near: 0.004, far: 30, position: [0.2, 0.08, -0.35] }}
-        style={{ width: '100%', height: '100%', display: 'block' }}
+        style={{ width: '100%', height: '100%', display: 'block', background: 'transparent' }}
       >
         <Suspense fallback={null}>
-          <Scene {...props} background={background} />
+          <Scene {...props} background={background} interactive={interactive} />
         </Suspense>
       </Canvas>
     </div>
@@ -93,6 +113,7 @@ function Scene({
   onReady,
   shadows = true,
   smooth = true,
+  interactive = true,
 }: PhoneViewerProps) {
   const spec = getPhone(phoneId);
   const color = useMemo(() => spec.colors.find((c) => c.id === colorId) ?? spec.colors[0], [spec, colorId]);
@@ -102,8 +123,21 @@ function Scene({
   const gl = useThree((s) => s.gl);
 
   useEffect(() => {
-    gl.toneMappingExposure = background === 'dark' ? 1.05 : 1.08;
+    gl.toneMappingExposure = EXPOSURE[background];
+    gl.setClearColor(0x000000, 0);
   }, [gl, background]);
+
+  // Render on demand: keep the loop alive for a while after any prop change
+  // (camera transitions, colour fades, case explode/fold easing, model swap).
+  const invalidate = useThree((s) => s.invalidate);
+  const busyUntil = useRef(0);
+  useEffect(() => {
+    busyUntil.current = performance.now() + 2600;
+    invalidate();
+  }, [invalidate, phoneId, colorId, caseSpec, showCase, view, viewNonce, explode, fold, screenOn, background, shadows]);
+  useFrame(() => {
+    if (autoRotate || performance.now() < busyUntil.current) invalidate();
+  });
 
   // Pre-build every model's geometry while idle so switching models is instant.
   useEffect(() => {
@@ -159,7 +193,7 @@ function Scene({
           {caseSpec && <CaseMesh phone={spec} caseSpec={caseSpec} explode={sExplode} fold={sFold} visible={showCase} />}
         </group>
       </group>
-      <CameraRig spec={spec} view={view} viewNonce={viewNonce} autoRotate={autoRotate} fold={sFold} />
+      <CameraRig spec={spec} view={view} viewNonce={viewNonce} autoRotate={autoRotate} fold={sFold} interactive={interactive} />
       <Capture nonce={captureNonce} onCapture={onCapture} />
       <ReadySignal onReady={onReady} />
     </>
@@ -203,12 +237,15 @@ function Capture({ nonce, onCapture }: { nonce?: number; onCapture?: (dataUrl: s
 function ReadySignal({ onReady }: { onReady?: () => void }) {
   const frames = useRef(0);
   const done = useRef(false);
-  useFrame(() => {
+  const cb = useRef(onReady);
+  cb.current = onReady;
+  useFrame(({ invalidate }) => {
     if (done.current) return;
+    invalidate();
     frames.current++;
     if (frames.current >= 4) {
       done.current = true;
-      onReady?.();
+      cb.current?.();
     }
   });
   return null;

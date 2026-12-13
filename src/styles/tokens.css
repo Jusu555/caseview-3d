@@ -1,104 +1,51 @@
-/* ==========================================================================
-   Design tokens — CaseView 3D
-   Editorial neutrals (near-white / near-black) + one accent (indigo).
-   ========================================================================== */
-
 :root {
-  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-display: 'Inter Display', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --font-serif: 'Iowan Old Style', 'Charter', 'Bitstream Charter', Georgia, 'DejaVu Serif', serif;
+  /* Fields */
+  --graphite: #111214;
+  --graphite-2: #1b1c1f;
+  --accent: #ff5a1f;
+  --accent-hover: #ff7342;
+  --on-accent: #111214;
 
-  --nav-h: 68px;
-  --gutter: clamp(20px, 4vw, 56px);
-  --maxw: 1320px;
-  --radius-sm: 10px;
-  --radius: 14px;
-  --radius-lg: 22px;
-  --radius-xl: 30px;
+  /* Light page sections (dark-mode overrides below) */
+  --bg: #ffffff;
+  --bg-alt: #f5f5f4;
+  --surface: #f1f1ef;
+  --ink: #111214;
+  --ink-2: #4d4f54;
+  --ink-3: #66686e;
+  --line: rgba(17, 18, 20, 0.1);
+  --line-strong: rgba(17, 18, 20, 0.2);
 
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur: 200ms;
+  /* Text on graphite */
+  --on-dark: #ffffff;
+  --on-dark-2: rgba(255, 255, 255, 0.7);
+  --on-dark-3: rgba(255, 255, 255, 0.56);
+  --line-dark: rgba(255, 255, 255, 0.12);
+  --good: #4fd08a;
 
-  /* ---- light (hero look) ---- */
-  --bg: #fafafa;
-  --bg-tint: #f2f2f3;
-  --surface: #ffffff;
-  --surface-2: #f0f0f2;
-  --surface-3: #e4e4e8;
-  --spot: #ffffff;
-  --line: rgba(10, 10, 14, 0.09);
-  --line-strong: rgba(10, 10, 14, 0.18);
-  --glass: rgba(255, 255, 255, 0.72);
-  --glass-strong: rgba(255, 255, 255, 0.88);
+  --font-display: 'Inter Tight', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-body: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
-  --text: #0b0b0d;
-  --text-2: #4b4b53;
-  --text-3: #6c6c75;
-  --ink-muted: #a1a1aa;
-
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-text: #4338ca;
-  --accent-soft: rgba(79, 70, 229, 0.08);
-  --accent-ring: rgba(79, 70, 229, 0.26);
-  --on-accent: #ffffff;
-
-  --ok: #0f7a55;
-  --ok-soft: rgba(16, 150, 100, 0.1);
-  --warn: #9a5800;
-  --warn-soft: rgba(230, 150, 20, 0.13);
-  --danger: #b4302a;
-  --danger-soft: rgba(210, 60, 50, 0.07);
-
-  --shadow-xs: 0 1px 2px rgba(10, 10, 14, 0.06);
-  --shadow-sm: 0 1px 2px rgba(10, 10, 14, 0.04), 0 6px 18px -8px rgba(10, 10, 14, 0.12);
-  --shadow-md: 0 2px 6px rgba(10, 10, 14, 0.04), 0 18px 44px -18px rgba(10, 10, 14, 0.22);
-  --shadow-lg: 0 30px 80px -30px rgba(10, 10, 14, 0.35);
-
-  /* legacy aliases */
-  --border: var(--line);
-  --border-strong: var(--line-strong);
+  --content: 1240px;
+  --wide: 1400px;
+  --gutter: clamp(20px, 4vw, 48px);
+  --nav-h: 64px;
+  --radius: 20px;
+  --ease: cubic-bezier(0.2, 0.7, 0.15, 1);
 
   color-scheme: light;
 }
 
-:root[data-theme='dark'] {
-  --bg: #0a0a0b;
-  --bg-tint: #111114;
-  --surface: #16161a;
-  --surface-2: #1c1c21;
-  --surface-3: #2a2a31;
-  --spot: #1d1e24;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.17);
-  --glass: rgba(24, 24, 29, 0.72);
-  --glass-strong: rgba(24, 24, 29, 0.9);
-
-  --text: #f4f4f5;
-  --text-2: #b1b1b9;
-  --text-3: #8c8c95;
-  --ink-muted: #5f5f68;
-
-  --accent: #8b8dff;
-  --accent-hover: #a3a5ff;
-  --accent-text: #a8aaff;
-  --accent-soft: rgba(139, 141, 255, 0.12);
-  --accent-ring: rgba(139, 141, 255, 0.36);
-  --on-accent: #0b0c1d;
-
-  --ok: #4fd1a1;
-  --ok-soft: rgba(79, 209, 161, 0.12);
-  --warn: #f2b45a;
-  --warn-soft: rgba(242, 180, 90, 0.12);
-  --danger: #ff8a80;
-  --danger-soft: rgba(255, 120, 110, 0.09);
-
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px -8px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.3), 0 20px 50px -20px rgba(0, 0, 0, 0.7);
-  --shadow-lg: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
-
-  color-scheme: dark;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0c;
+    --bg-alt: #111113;
+    --surface: #17171a;
+    --ink: #f2f2f2;
+    --ink-2: rgba(242, 242, 242, 0.74);
+    --ink-3: rgba(242, 242, 242, 0.6);
+    --line: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.2);
+    color-scheme: dark;
+  }
 }
