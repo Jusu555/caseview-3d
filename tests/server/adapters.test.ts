@@ -225,4 +225,34 @@ describe('adapter strategy chain (mocked network)', () => {
     const err = await (await import('../../server/adapters/etsy')).etsyAdapter.scrape(p, { net }).catch((e) => e);
     expect(err.code).toBe('not_found');
   });
+
+  it('never returns site chrome: browser redirected to a login page -> blocked', async () => {
+    const p = parseProductUrl('https://www.temu.com/clear-case-g-601099650000000.html');
+    const { net } = mockNet({ 'https://www.temu.com/clear-case-g-601099650000000.html': { status: 403, body: 'denied' } });
+    const err = await (await import('../../server/adapters/temu')).temuAdapter
+      .scrape(p, {
+        net,
+        renderPage: async () => ({
+          html: '<html><head><title>Temu | Login</title><meta property="og:image" content="https://img.kwcdn.com/product/logo-banner.jpg"></head></html>',
+          url: 'https://www.temu.com/login.html?from=goods',
+          json: [],
+        }),
+      })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(AdapterError);
+    expect(err.code).toBe('blocked');
+    expect(err.partial.title).toBe('clear case'); // slug title, not "Temu | Login"
+    expect(err.partial.images).toEqual([]);
+  });
+
+  it('drops boilerplate titles from partial data', async () => {
+    const p = parseProductUrl('https://shopee.sg/Clear-Case-iPhone-18-i.1.2');
+    const { net } = mockNet({
+      'https://shopee.sg/api/v4/*': { status: 403, body: '{}', headers: { 'content-type': 'application/json' } },
+      'https://shopee.sg/product/1/2': { body: '<html><head><title>Shopee Singapore | Cheaper, Faster On Shopee</title></head></html>' },
+    });
+    const err = await shopeeAdapter.scrape(p, { net }).catch((e) => e);
+    expect(err.code).toBe('blocked');
+    expect(err.partial.title).toBe('Clear Case iPhone 18');
+  });
 });
