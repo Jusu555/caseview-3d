@@ -1,0 +1,13 @@
+# One-click deploy on Render (https://render.com): New > Blueprint > pick this repo.
+# Runs the scanning API and serves the built website from the same service.
+services:
+  - type: web
+    name: caseview-3d
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
