@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CaseView 3D — case lab</title>
+    <style>
+      html, body, #root { margin: 0; height: 100%; background: #e9ebef; overflow: hidden; font-family: system-ui, sans-serif; }
+      #hud { position: fixed; left: 10px; bottom: 8px; font-size: 11px; color: #555; pointer-events: none; }
+      #nav { position: fixed; right: 10px; top: 8px; font-size: 12px; display: flex; gap: 6px; flex-wrap: wrap; max-width: 60vw; justify-content: flex-end; }
+      #nav select { font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/lab/case.tsx"></script>
+  </body>
+</html>

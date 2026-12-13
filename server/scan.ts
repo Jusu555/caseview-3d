@@ -28,6 +28,8 @@ export interface ScanUrlOptions {
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_CANDIDATES = 8;
+const CASE_WORDS =
+  /(?<![\p{L}\p{N}])(case|cases|cover|casing|bumper|shell|skin|folio|sleeve|funda|capa|coque|hülle|huelle|ốp|bao da|sarung|kesing)(?![\p{L}\p{N}])|เคส|手机壳|保护壳|保護殼/iu;
 
 export const BLOCKED_HINT = 'Marketplace blocked automated access — upload a screenshot of the product photo instead.';
 
@@ -213,6 +215,8 @@ export async function scanUrl(rawUrl: string, deps: ScanDeps, opts: ScanUrlOptio
     hints = detectCaseHints(text);
     notes.push(...modelNotes(det, preferred));
     const model = det.suggestedModel ?? preferred ?? 'iphone-18-pro';
+    const looksLikeCase = CASE_WORDS.test(text);
+    if (!looksLikeCase) notes.push("This listing doesn't look like a phone case — the preview may not be meaningful");
 
     if (!product.images.length) {
       throw new ScanFailure('no_images', 'The listing has no product images we could read.', {
@@ -241,7 +245,7 @@ export async function scanUrl(rawUrl: string, deps: ScanDeps, opts: ScanUrlOptio
         text,
         analysis,
         notes,
-        baseConfidence: analysis ? 0.3 : 0.15,
+        baseConfidence: (analysis ? 0.3 : 0.15) - (looksLikeCase ? 0 : 0.25),
       },
       hints,
       det,
