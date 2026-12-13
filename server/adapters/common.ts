@@ -4,7 +4,7 @@
 import * as cheerio from 'cheerio';
 import { UnsafeUrlError } from '../lib/errors';
 import { browserHeaders } from '../lib/net';
-import type { ParsedProductUrl } from '../lib/url';
+import { parseProductUrl, type ParsedProductUrl } from '../lib/url';
 import {
   AdapterError,
   type AdapterContext,
@@ -394,7 +394,31 @@ export function detectBlock(status: number, html: string): string | null {
 }
 
 export function isUsable(d: Partial<ProductData> | null | undefined): boolean {
-  return !!d && !!d.images && d.images.length > 0;
+  return !!d && !!d.images && d.images.length > 0 && !!d.title && !isBoilerplateTitle(d.title);
+}
+
+const BOILERPLATE_TITLE =
+  /^(amazon(\.[a-z.]+)?|shopee( [a-z]+)?|lazada( [a-z]+)?|aliexpress|temu|tokopedia|ebay|walmart(\.com)?|etsy|error|error page|page not found|not found|404.*|access denied|sign in|log ?in|robot check)$|cheaper, faster on shopee|online shopping (for|in|mall)|\|\s*log ?in\b|^log ?in\s*\||captcha|just a moment|security check|pardon our interruption|verify (that )?you are (a )?human/i;
+
+/** Titles that are site chrome (home/login/error pages), not product names. */
+export function isBoilerplateTitle(t: string | undefined): boolean {
+  const c = cleanTitle(t);
+  return !c || c.length < 4 || BOILERPLATE_TITLE.test(c);
+}
+
+/** True if we were redirected away from the product (e.g. to a home or login page). */
+export function lostProductPage(p: ParsedProductUrl, finalUrl: string): boolean {
+  if (!Object.keys(p.ids).length) return false;
+  try {
+    const f = parseProductUrl(finalUrl);
+    return f.marketplace === p.marketplace && !Object.keys(f.ids).length;
+  } catch {
+    return true;
+  }
+}
+
+function dropBoilerplate(d: Partial<ProductData>): Partial<ProductData> {
+  return isBoilerplateTitle(d.title) ? { ...d, title: undefined } : d;
 }
 
 export interface ChainOptions {
@@ -424,7 +448,7 @@ export async function runChain(p: ParsedProductUrl, ctx: AdapterContext, opts: C
   if (opts.preFetch) {
     try {
       const pre = await opts.preFetch();
-      if (pre && isUsable(pre) && pre.title) {
+      if (pre && isUsable(pre)) {
         return finalise(pre, 'api', url, notes);
       }
       if (pre) partial = mergeProduct(pre, partial);
@@ -446,8 +470,9 @@ export async function runChain(p: ParsedProductUrl, ctx: AdapterContext, opts: C
     const html = res.text();
     if (res.status === 404 || res.status === 410) notFound = true;
     blockReason = detectBlock(res.status, html);
+    if (!blockReason && !notFound && lostProductPage(p, res.url)) blockReason = 'redirected away from the product page';
     if (!blockReason && !notFound) {
-      const parsed = opts.parser(html, res.url, p);
+      const parsed = dropBoilerplate(opts.parser(html, res.url, p));
       if (isUsable(parsed)) return finalise(mergeProduct(parsed, partial), 'direct', finalUrl, notes);
       partial = mergeProduct(parsed, partial);
       blockReason = parsed.title ? 'no images in page HTML (client-side rendered)' : 'empty page';
@@ -473,11 +498,12 @@ export async function runChain(p: ParsedProductUrl, ctx: AdapterContext, opts: C
         signal: ctx.signal,
       });
       if (page) {
-        const pageBlock = detectBlock(200, page.html);
+        const lost = lostProductPage(p, page.url);
+        const pageBlock = detectBlock(200, page.html) ?? (lost ? 'redirected away from the product page (login/home)' : null);
         const fromJson = opts.parseCaptured?.(page) ?? null;
-        const fromHtml = pageBlock ? null : opts.parser(page.html, page.url, p);
+        const fromHtml = pageBlock ? null : dropBoilerplate(opts.parser(page.html, page.url, p));
         const merged = mergeProduct(fromJson, fromHtml, partial);
-        if (isUsable(merged) && merged.title) {
+        if (isUsable(merged)) {
           notes.push('Rendered the page with headless Chromium');
           return finalise(merged, 'playwright', page.url, notes);
         }
