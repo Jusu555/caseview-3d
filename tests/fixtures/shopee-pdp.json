@@ -1,0 +1,9 @@
+{"bff_meta":null,"error":0,"error_msg":null,"data":{
+ "item":{"item_id":23456789012,"shop_id":123456789,"title":"Clear Magnetic Case for iPhone 18 Pro Max 18 Pro Shockproof Transparent Cover","currency":"SGD","price":599000,"price_min":599000,"brand":"0",
+   "tier_variations":[{"name":"Model","options":["iPhone 18 Pro","iPhone 18 Pro Max"],"images":null},{"name":"Color","options":["Clear","Black"],"images":["sg-11134207-7rbk0-m1colr0001","sg-11134207-7rbk0-m1colr0002"]}],
+   "models":[{"name":"iPhone 18 Pro,Clear"},{"name":"iPhone 18 Pro Max,Black"}],
+   "description":"Premium clear case with MagSafe ring. Raised camera lip."},
+ "product_images":{"images":["sg-11134207-7rbk0-m1img00001","sg-11134207-7rbk0-m1img00002","sg-11134207-7rbk0-m1img00003"]},
+ "product_price":{"price":{"single_value":599000,"range_min":599000}},
+ "product_review":{"rating_star":4.81}
+}}
