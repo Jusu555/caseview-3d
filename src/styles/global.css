@@ -1,6 +1,5 @@
 @import './tokens.css';
 @import './base.css';
-@import './studio.css';
-@import './case.css';
+@import './nav.css';
+@import './hero.css';
 @import './sections.css';
-@import './responsive.css';

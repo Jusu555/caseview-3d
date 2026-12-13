@@ -1,11 +1,22 @@
 import { useEffect, useRef } from 'react';
-import { isPhoneId, useStudio, validColor } from './store';
+import { PHONES } from '../data/phones';
+import { DEFAULT_PHONE, isPhoneId, useStudio, validColor } from './store';
+
+/** Read the query string; some sandboxed hosts make location unreadable. */
+function readParams(): URLSearchParams | null {
+  try {
+    return new URLSearchParams(window.location.search);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Two-way sync between the studio state and the query string:
  *   ?phone=iphone-18-pro&color=silver&case=<encoded url | demo:<id>>
  * Restores on first mount (auto-scanning a case URL) and then mirrors
- * state changes with history.replaceState.
+ * state changes with history.replaceState. Every access is guarded: inside
+ * sandboxed iframes the query string / history API may be unavailable.
  */
 export function useUrlSync() {
   const restored = useRef(false);
@@ -14,14 +25,15 @@ export function useUrlSync() {
   useEffect(() => {
     if (restored.current) return;
     restored.current = true;
-    const params = new URLSearchParams(window.location.search);
+    const params = readParams();
+    if (!params) return;
     const phone = params.get('phone');
     const color = params.get('color');
     const kase = params.get('case');
     const st = useStudio.getState();
 
     if (isPhoneId(phone)) {
-      useStudio.setState({ phoneId: phone, colorId: validColor(phone, color), mode: 'studio' });
+      useStudio.setState({ phoneId: phone, colorId: validColor(phone, color) });
     } else if (color) {
       st.setColor(color);
     }
@@ -42,23 +54,28 @@ export function useUrlSync() {
   // Mirror state -> URL.
   useEffect(() => {
     const write = () => {
-      const { phoneId, colorId, caseUrl, caseDemoId, scan, mode } = useStudio.getState();
-      const params = new URLSearchParams(window.location.search);
-      if (mode === 'studio') {
-        params.set('phone', phoneId);
-        params.set('color', colorId);
-      } else {
-        params.delete('phone');
-        params.delete('color');
-      }
-      // Keep the pending case URL while a restored scan is in flight.
-      const kase = caseUrl ?? (caseDemoId ? `demo:${caseDemoId}` : scan.status === 'scanning' && scan.input ? scan.input : null);
-      if (kase) params.set('case', kase);
-      else params.delete('case');
-      const qs = params.toString();
-      const next = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
-      if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
-        window.history.replaceState(window.history.state, '', next);
+      try {
+        const { phoneId, colorId, caseUrl, caseDemoId, scan } = useStudio.getState();
+        const params = readParams();
+        if (!params) return;
+        const isDefault = phoneId === DEFAULT_PHONE && colorId === PHONES[DEFAULT_PHONE].colors[0].id;
+        // Keep the pending case URL while a restored scan is in flight.
+        const kase = caseUrl ?? (caseDemoId ? `demo:${caseDemoId}` : scan.status === 'scanning' && scan.kind === 'url' ? scan.input : null);
+        if (!isDefault || kase) {
+          params.set('phone', phoneId);
+          params.set('color', colorId);
+        } else {
+          params.delete('phone');
+          params.delete('color');
+        }
+        if (kase) params.set('case', kase);
+        else params.delete('case');
+        const qs = params.toString();
+        const { pathname, search, hash } = window.location;
+        const next = `${pathname}${qs ? `?${qs}` : ''}${hash}`;
+        if (next !== `${pathname}${search}${hash}`) window.history.replaceState(window.history.state, '', next);
+      } catch {
+        /* history API unavailable (sandboxed iframe) — state just isn't shareable */
       }
     };
     write();
@@ -68,7 +85,6 @@ export function useUrlSync() {
         s.colorId !== p.colorId ||
         s.caseUrl !== p.caseUrl ||
         s.caseDemoId !== p.caseDemoId ||
-        s.mode !== p.mode ||
         s.scan.status !== p.scan.status
       ) {
         write();

@@ -156,11 +156,18 @@ export function createCaseMaterials(spec: CaseSpec, surface?: THREE.Texture | nu
     envMapIntensity: 1.2,
     side: THREE.DoubleSide,
   });
+  // MagSafe magnet ring seen through clear backs: frosted white plastic over the magnets
+  // (dark-tinted cases get a grey ring). A touch of emissive keeps it legible on any phone colour.
+  const darkRing = luminance(base) < 0.3 && style !== 'clear';
   const magsafe = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(luminance(base) < 0.3 && style !== 'clear' ? '#5b5d62' : '#e9eaec'),
-    metalness: 0.2,
-    roughness: 0.38,
-    envMapIntensity: 0.9,
+    color: new THREE.Color(darkRing ? '#6a6c72' : '#f7f8fa'),
+    metalness: 0,
+    roughness: 0.5,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.3,
+    emissive: new THREE.Color(darkRing ? '#1a1b1e' : '#ffffff'),
+    emissiveIntensity: darkRing ? 0.3 : 0.07,
+    envMapIntensity: 1,
   });
   const emboss = makeSolid(base.clone().multiplyScalar(luminance(base) > 0.5 ? 0.93 : 1.15));
   emboss.normalMap = null;

@@ -18,6 +18,8 @@ export interface CameraRigProps {
   autoRotate: boolean;
   /** iPhone Duo smoothed fold, used to re-centre on the open device. */
   fold: number;
+  /** Pointer orbit / zoom enabled (default true). */
+  interactive?: boolean;
 }
 
 const FOV = 30;
@@ -109,7 +111,7 @@ function slerpDir(a: THREE.Vector3, b: THREE.Vector3, t: number, out: THREE.Vect
   return out.copy(a).applyQuaternion(qi);
 }
 
-export default function CameraRig({ spec, view, viewNonce, autoRotate, fold }: CameraRigProps) {
+export default function CameraRig({ spec, view, viewNonce, autoRotate, fold, interactive = true }: CameraRigProps) {
   const controls = useRef<OrbitControlsImpl>(null);
   const { camera, size } = useThree();
   const anim = useRef<{
@@ -203,6 +205,7 @@ export default function CameraRig({ spec, view, viewNonce, autoRotate, fold }: C
     <OrbitControls
       ref={controls as never}
       makeDefault
+      enabled={interactive}
       enablePan={false}
       enableDamping
       dampingFactor={0.08}

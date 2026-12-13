@@ -3,13 +3,8 @@ import type { CaseSpec, Marketplace, PhoneModelId, ScanError, ScanStage } from '
 import type { ViewPreset } from '../three/PhoneViewer';
 import { PHONES, PHONE_ORDER } from '../data/phones';
 import { listDemoCases, scanImage, scanUrl, type ScanResult } from '../api/client';
-import { MOCK_DEMO_CASES } from './mockCases';
 
 export type ScanStatus = 'idle' | 'scanning' | 'done' | 'error';
-export type Theme = 'light' | 'dark';
-export type MobileTab = 'phone' | 'case';
-/** intro = hero landing; studio = expanded try-on stage. */
-export type Mode = 'intro' | 'studio';
 
 export interface ScanLogLine {
   id: number;
@@ -38,8 +33,14 @@ export interface ScanState {
   error: ScanError | null;
   /** What started the current/last scan. */
   kind: 'url' | 'upload' | 'demo' | null;
-  /** URL being scanned (url scans only). */
+  /** URL being scanned (url scans only) or the uploaded file name. */
   input: string | null;
+}
+
+export interface CaptureState {
+  dataUrl: string;
+  /** True when we could not trigger a download and the image is shown in an overlay instead. */
+  overlay: boolean;
 }
 
 export interface StudioState {
@@ -47,7 +48,7 @@ export interface StudioState {
   colorId: string;
 
   caseSpec: CaseSpec | null;
-  /** Source URL of the fitted case (for share links); null for uploads. */
+  /** Source URL of the fitted case (for share links); null for uploads/demos. */
   caseUrl: string | null;
   /** Demo case id if the fitted case is a demo. */
   caseDemoId: string | null;
@@ -60,19 +61,12 @@ export interface StudioState {
   autoRotate: boolean;
   explode: number;
   fold: number;
-  screenOn: boolean;
-  background: 'light' | 'dark';
   captureNonce: number;
-
-  theme: Theme;
-  mode: Mode;
-  mobileTab: MobileTab;
-  hasInteracted: boolean;
-  shortcutsOpen: boolean;
+  capture: CaptureState | null;
 
   scan: ScanState;
   demoCases: CaseSpec[];
-  demoStatus: 'idle' | 'loading' | 'ready' | 'mock';
+  demoStatus: 'idle' | 'loading' | 'ready' | 'error';
   history: HistoryEntry[];
 
   setPhone: (id: PhoneModelId) => void;
@@ -83,15 +77,8 @@ export interface StudioState {
   setAutoRotate: (v: boolean) => void;
   setExplode: (v: number) => void;
   setFold: (v: number) => void;
-  setScreenOn: (v: boolean) => void;
-  setBackground: (v: 'light' | 'dark') => void;
   requestCapture: () => void;
-  setTheme: (t: Theme) => void;
-  toggleTheme: () => void;
-  setMobileTab: (t: MobileTab) => void;
-  setMode: (m: Mode) => void;
-  markInteracted: () => void;
-  setShortcutsOpen: (v: boolean) => void;
+  setCapture: (c: CaptureState | null) => void;
 
   scanFromUrl: (url: string) => Promise<void>;
   scanFromFile: (file: File, title?: string) => Promise<void>;
@@ -109,8 +96,9 @@ export interface StudioState {
 // ---------------------------------------------------------------------------
 
 const HISTORY_KEY = 'caseview:history';
-const THEME_KEY = 'caseview:theme';
 const MAX_HISTORY = 8;
+
+export const DEFAULT_PHONE: PhoneModelId = 'iphone-18-pro';
 
 export const isPhoneId = (v: unknown): v is PhoneModelId =>
   typeof v === 'string' && (PHONE_ORDER as string[]).includes(v);
@@ -118,6 +106,14 @@ export const isPhoneId = (v: unknown): v is PhoneModelId =>
 export const validColor = (phoneId: PhoneModelId, colorId: string | null | undefined): string => {
   const colors = PHONES[phoneId].colors;
   return colors.some((c) => c.id === colorId) ? (colorId as string) : colors[0].id;
+};
+
+export const prefersReducedMotion = (): boolean => {
+  try {
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  } catch {
+    return false;
+  }
 };
 
 function readHistory(): HistoryEntry[] {
@@ -134,19 +130,8 @@ function writeHistory(h: HistoryEntry[]) {
   try {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(h));
   } catch {
-    /* storage full / disabled */
+    /* storage full / disabled / sandboxed */
   }
-}
-
-function initialTheme(): Theme {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    /* ignore */
-  }
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
-  return 'light';
 }
 
 let logSeq = 0;
@@ -165,13 +150,17 @@ function unavailableError(err: unknown): ScanError {
   };
 }
 
+/** True when a ScanError means "no scanner server" rather than a problem with the listing. */
+export function isServerUnavailable(err: ScanError | null | undefined): boolean {
+  if (!err || err.code !== 'internal') return false;
+  return /unreachable|not reachable|lost connection/i.test(err.error);
+}
+
 function thumbOf(spec: CaseSpec): string | undefined {
   const u = spec.source.imageUrls?.[0];
   // Avoid persisting huge data URLs in localStorage.
   return u && !u.startsWith('data:') ? u : undefined;
 }
-
-const initialThemeValue = initialTheme();
 
 // ---------------------------------------------------------------------------
 // store
@@ -194,6 +183,9 @@ export const useStudio = create<StudioState>()((set, get) => {
     set({ scan: { ...s, stage, log: message ? [...s.log, line(stage, message)] : s.log } });
   };
 
+  /** Settle on a good first look at a freshly fitted case. */
+  const tryOnCamera = () => ({ view: 'three-quarter' as ViewPreset, viewNonce: get().viewNonce + 1, autoRotate: false });
+
   const finish = (result: ScanResult, kind: 'url' | 'upload', url: string | null, myCtrl: AbortController) => {
     if (controller !== myCtrl) return; // superseded
     controller = null;
@@ -208,6 +200,7 @@ export const useStudio = create<StudioState>()((set, get) => {
         caseDemoId: null,
         showCase: true,
         explode: 0,
+        ...tryOnCamera(),
         scan: { ...s, status: 'done', stage: 'done', log: [...s.log, ...extra], error: null },
       });
       if (kind === 'url' && url) {
@@ -234,8 +227,8 @@ export const useStudio = create<StudioState>()((set, get) => {
   };
 
   return {
-    phoneId: 'iphone-18-pro',
-    colorId: PHONES['iphone-18-pro'].colors[0].id,
+    phoneId: DEFAULT_PHONE,
+    colorId: PHONES[DEFAULT_PHONE].colors[0].id,
     caseSpec: null,
     caseUrl: null,
     caseDemoId: null,
@@ -243,17 +236,11 @@ export const useStudio = create<StudioState>()((set, get) => {
     showCase: true,
     view: 'three-quarter',
     viewNonce: 0,
-    autoRotate: false,
+    autoRotate: !prefersReducedMotion(),
     explode: 0,
     fold: 0,
-    screenOn: true,
-    background: initialThemeValue,
     captureNonce: 0,
-    theme: initialThemeValue,
-    mode: 'intro',
-    mobileTab: 'phone',
-    hasInteracted: false,
-    shortcutsOpen: false,
+    capture: null,
     scan: IDLE_SCAN,
     demoCases: [],
     demoStatus: 'idle',
@@ -272,24 +259,8 @@ export const useStudio = create<StudioState>()((set, get) => {
     setAutoRotate: (v) => set({ autoRotate: v }),
     setExplode: (v) => set({ explode: Math.max(0, Math.min(1, v)) }),
     setFold: (v) => set({ fold: Math.max(0, Math.min(1, v)) }),
-    setScreenOn: (v) => set({ screenOn: v }),
-    setBackground: (v) => set({ background: v }),
     requestCapture: () => set((st) => ({ captureNonce: st.captureNonce + 1 })),
-    setTheme: (t) => {
-      try {
-        localStorage.setItem(THEME_KEY, t);
-      } catch {
-        /* ignore */
-      }
-      set({ theme: t, background: t });
-    },
-    toggleTheme: () => get().setTheme(get().theme === 'dark' ? 'light' : 'dark'),
-    setMobileTab: (t) => set({ mobileTab: t }),
-    setMode: (m) => set({ mode: m }),
-    markInteracted: () => {
-      if (!get().hasInteracted) set({ hasInteracted: true });
-    },
-    setShortcutsOpen: (v) => set({ shortcutsOpen: v }),
+    setCapture: (c) => set({ capture: c }),
 
     scanFromUrl: async (rawUrl) => {
       const url = rawUrl.trim();
@@ -298,8 +269,6 @@ export const useStudio = create<StudioState>()((set, get) => {
       const myCtrl = new AbortController();
       controller = myCtrl;
       set({
-        mode: 'studio',
-        mobileTab: 'case',
         scan: { status: 'scanning', stage: 'resolving', log: [line('resolving', 'Reading link…')], error: null, kind: 'url', input: url },
       });
       try {
@@ -316,17 +285,21 @@ export const useStudio = create<StudioState>()((set, get) => {
       controller = myCtrl;
       const prev = get().uploadPreview;
       if (prev) URL.revokeObjectURL(prev);
+      let preview: string | null = null;
+      try {
+        preview = URL.createObjectURL(file);
+      } catch {
+        preview = null;
+      }
       set({
-        mode: 'studio',
-        mobileTab: 'case',
-        uploadPreview: URL.createObjectURL(file),
+        uploadPreview: preview,
         scan: {
           status: 'scanning',
           stage: 'analyzing',
           log: [line('info', `Uploaded ${file.name || 'photo'} (${Math.max(1, Math.round(file.size / 1024))} KB)`)],
           error: null,
           kind: 'upload',
-          input: null,
+          input: file.name || 'photo',
         },
       });
       try {
@@ -352,8 +325,7 @@ export const useStudio = create<StudioState>()((set, get) => {
         caseDemoId: spec.id,
         showCase: true,
         explode: 0,
-        mode: 'studio',
-        mobileTab: 'case',
+        ...tryOnCamera(),
         scan: { status: 'done', stage: 'done', log: (spec.notes ?? []).map((n) => line('info', n)), error: null, kind: 'demo', input: null },
       });
       pushHistory({
@@ -369,28 +341,24 @@ export const useStudio = create<StudioState>()((set, get) => {
     clearCase: () => {
       controller?.abort();
       controller = null;
-      set({ caseSpec: null, caseUrl: null, caseDemoId: null, explode: 0, scan: IDLE_SCAN });
+      set({ caseSpec: null, caseUrl: null, caseDemoId: null, explode: 0, scan: IDLE_SCAN, autoRotate: !prefersReducedMotion() });
     },
 
     dismissScan: () => set({ scan: IDLE_SCAN }),
 
     loadDemoCases: async () => {
       const st = get();
-      if (st.demoStatus === 'ready' || st.demoStatus === 'mock') return st.demoCases;
+      if (st.demoStatus === 'ready') return st.demoCases;
       set({ demoStatus: 'loading' });
-      let cases: CaseSpec[] = [];
       try {
-        cases = await listDemoCases();
-      } catch {
-        cases = [];
-      }
-      if (cases.length) {
+        const cases = await listDemoCases();
         set({ demoCases: cases, demoStatus: 'ready' });
         return cases;
+      } catch (err) {
+        console.warn('[CaseView] could not load demo cases:', err);
+        set({ demoStatus: 'error' });
+        return [];
       }
-      // TEMPORARY: local mock while the API's demo cases are pending.
-      set({ demoCases: MOCK_DEMO_CASES, demoStatus: 'mock' });
-      return MOCK_DEMO_CASES;
     },
 
     removeHistory: (id) => {

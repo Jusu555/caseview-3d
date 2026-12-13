@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Lens, PhoneSpec } from '../../shared/types';
 import { backToWorld, roundedRectPath } from '../shared/geometry';
 import type { Outline } from './bodyGeometry';
@@ -117,15 +118,28 @@ export function extrudeBack(
     bevelThickness: bt,
     bevelSize: bt,
     bevelOffset: -bt,
-    bevelSegments: 7,
+    bevelSegments: 9,
     curveSegments: 48,
     steps: 1,
   });
   g.rotateY(Math.PI);
   // after rotation z' = -z: top cap at -(depth + bt); base at +bt
   g.translate(0, 0, z0 - raise + depth + bt);
-  g.computeVertexNormals();
-  return g;
+  // Smooth across the bevel rings (a soft fillet) instead of faceted per-face
+  // normals, but keep the flat caps exactly flat (group 0): interpolating
+  // averaged rim normals across the large cap triangles shows as diagonal streaks.
+  const out = toCreasedNormals(g, Math.PI / 4.5);
+  const capGroup = out.groups.find((gr) => gr.materialIndex === 0);
+  if (capGroup) {
+    const n = out.getAttribute('normal') as THREE.BufferAttribute;
+    const p = out.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = capGroup.start; i < capGroup.start + capGroup.count; i++) {
+      // caps are planar in z; front cap (towards -Z) vs base
+      n.setXYZ(i, 0, 0, p.getZ(i) < z0 - raise * 0.5 ? -1 : 1);
+    }
+    n.needsUpdate = true;
+  }
+  return out;
 }
 
 export function buildModule(spec: PhoneSpec, outline: Outline, inset: number, z0: number): ModuleGeometry {
@@ -135,7 +149,7 @@ export function buildModule(spec: PhoneSpec, outline: Outline, inset: number, z0
     const w = backToWorld(spec, l);
     return { x: w.x, y: w.y, r: lensHoleRadius(l) };
   });
-  const body = extrudeBack(pts, holes, z0, cam.raise, 0.4, cam.kind === 'plateau-full' ? 0.55 : 0.5);
+  const body = extrudeBack(pts, holes, z0, cam.raise, 0.4, cam.kind === 'plateau-full' ? 0.8 : 0.6);
   return { body, zTop: z0 - cam.raise, outline: pts };
 }
 
